@@ -349,61 +349,152 @@ function DimensionAi() {
 }
 
 // ------------------------------------------------------------ Leverantörer
-function Vendors() {
+const STATUS_OPTIONS: [VendorStatus | "none", string][] = [["none", "Ej med"], ["long", "Longlist"], ["short", "Shortlist"], ["out", "Bortvald"]];
+
+function useVendorStatus() {
   const p = useProject();
-  const [show, setShow] = useState<Vendor | null>(null);
-  const [edit, setEdit] = useState<Vendor | "new" | null>(null);
-  const [filter, setFilter] = useState<"alla" | "valda">("alla");
   const pvBy = new Map(p.projectVendors.map((x) => [x.vendor_id, x]));
-  const total = (v: Vendor) => Object.values(v.scores).reduce((a, b) => a + b, 0);
-  const list = [...p.vendors].filter((v) => filter === "alla" || pvBy.has(v.id)).sort((a, b) => total(b) - total(a));
   async function setStatus(v: Vendor, status: VendorStatus | "none") {
     if (status === "none") await api.del(`/api/projects/${p.project.id}/vendors/${v.id}`);
     else await api.post(`/api/projects/${p.project.id}/vendors`, { vendor_id: v.id, status });
-    p.reload();
+    await p.reload();
   }
+  return { pvBy, setStatus };
+}
+
+function StatusSelect({ v }: { v: Vendor }) {
+  const { pvBy, setStatus } = useVendorStatus();
+  return (
+    <select style={{ width: 120, padding: "4px 6px", fontSize: 13 }} value={pvBy.get(v.id)?.status ?? "none"} onChange={(e) => setStatus(v, e.target.value as VendorStatus | "none")} aria-label={`Status för ${v.name}`}>
+      {STATUS_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+    </select>
+  );
+}
+
+const povDims = (dims: Dimension[]) => dims.filter((d) => d.key && d.kind === "functional");
+const povTotal = (v: Vendor, dims: Dimension[]) => povDims(dims).reduce((a, d) => a + (v.scores[d.key] ?? 0), 0);
+
+function Vendors() {
+  const p = useProject();
+  const { pvBy } = useVendorStatus();
+  const [show, setShow] = useState<Vendor | null>(null);
+  const [edit, setEdit] = useState<Vendor | "new" | null>(null);
+  const [assess, setAssess] = useState(false);
+  const [filter, setFilter] = useState<"alla" | "valda">("valda");
+  const counts = (s: VendorStatus) => p.projectVendors.filter((x) => x.status === s).length;
+  const list = [...p.vendors].filter((v) => filter === "alla" || pvBy.has(v.id)).sort((a, b) => povTotal(b, p.dimensions) - povTotal(a, p.dimensions));
   return (
     <>
-      <div className="section-head">
+      <div className="split section">
         <div>
           <h2>Leverantörer</h2>
-          <p className="muted" style={{ margin: "8px 0 0" }}>Cavendis leverantörsbibliotek. Välj vilka som är med i {p.project.customer}s upphandling. Onepagers och POV uppdateras under Bibliotek och gäller alla projekt.</p>
+          <p className="muted" style={{ marginTop: 12 }}>Välj vilka leverantörer som ingår i {p.project.customer}s upphandling. Bedömningen är Cavendis point of view och gäller alla projekt.</p>
         </div>
-        <div className="btn-row">
-          <div className="seg">
-            <button className={filter === "alla" ? "on" : ""} onClick={() => setFilter("alla")}>Alla ({p.vendors.length})</button>
-            <button className={filter === "valda" ? "on" : ""} onClick={() => setFilter("valda")}>I projektet ({p.projectVendors.length})</button>
+        <div className="stack">
+          <div className="grid-3" style={{ gap: 16 }}>
+            <div className="stat"><div className="num">{counts("short")}</div><div className="lbl">på shortlist</div></div>
+            <div className="stat"><div className="num">{counts("long")}</div><div className="lbl">på longlist</div></div>
+            <div className="stat"><div className="num">{counts("out")}</div><div className="lbl">bortvalda</div></div>
           </div>
-          <button className="btn small" onClick={() => setEdit("new")}>Ny leverantör</button>
+          <div className="btn-row">
+            <button className="btn primary" onClick={() => setAssess(true)}>Alla leverantörer och bedömning</button>
+            <button className="btn" onClick={() => setEdit("new")}>Ny leverantör</button>
+          </div>
         </div>
       </div>
-      <div className="grid-3">
-        {list.map((v) => {
-          const pv = pvBy.get(v.id);
-          return (
-            <div key={v.id} className="card vendor-card" style={{ opacity: pv?.status === "out" ? 0.55 : 1 }}>
-              <div className="small muted">{[v.country, v.type].filter(Boolean).join(" · ")}</div>
-              <h3 style={{ margin: "6px 0 14px", paddingRight: 110 }}>{v.name}</h3>
-              <select className="status" style={{ width: 110, padding: "4px 6px", fontSize: 13 }} value={pv?.status ?? "none"} onChange={(e) => setStatus(v, e.target.value as VendorStatus | "none")} aria-label="Status i projektet">
-                <option value="none">Ej med</option>
-                <option value="long">Longlist</option>
-                <option value="short">Shortlist</option>
-                <option value="out">Bortvald</option>
-              </select>
-              {p.dimensions.filter((d) => d.key && d.kind === "functional").map((d) => (
-                <div key={d.id} className="between small" style={{ padding: "2px 0" }}><span className="muted">{d.name}</span><Dots value={v.scores[d.key]} /></div>
-              ))}
-              <div className="between" style={{ marginTop: 14 }}>
-                <span className="small">Kostnad: <strong>{v.costLevel}</strong>{v.indicativePrice?.testdata && <span className="tag warn" style={{ marginLeft: 6 }}>Testpris</span>}</span>
-                <button className="btn ghost small" onClick={() => setShow(v)}>Onepager</button>
-              </div>
-            </div>
-          );
-        })}
+
+      <div className="between" style={{ marginBottom: 12 }}>
+        <div className="seg">
+          <button className={filter === "valda" ? "on" : ""} onClick={() => setFilter("valda")}>I projektet ({p.projectVendors.length})</button>
+          <button className={filter === "alla" ? "on" : ""} onClick={() => setFilter("alla")}>Alla ({p.vendors.length})</button>
+        </div>
       </div>
+      <table className="list">
+        <thead>
+          <tr><th>Leverantör</th><th>Ursprung</th><th style={{ textAlign: "right" }}>POV-summa</th><th>Kostnad (indikativ)</th><th>Status</th><th /></tr>
+        </thead>
+        <tbody>
+          {list.map((v) => (
+            <tr key={v.id} style={{ opacity: pvBy.get(v.id)?.status === "out" ? 0.55 : 1 }}>
+              <td><div className="title-cell">{v.name}</div><div className="small muted">{v.type}</div></td>
+              <td className="small">{v.origin}</td>
+              <td className="mono" style={{ textAlign: "right" }}>{povTotal(v, p.dimensions)} av {povDims(p.dimensions).length * 5}</td>
+              <td className="small">{v.costLevel}{v.indicativePrice?.testdata && <span className="tag warn" style={{ marginLeft: 6 }}>Testpris</span>}</td>
+              <td><StatusSelect v={v} /></td>
+              <td style={{ textAlign: "right" }}><button className="btn ghost small" onClick={() => setShow(v)}>Onepager</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!list.length && <div className="empty">Inga leverantörer i projektet ännu. Öppna <strong>Alla leverantörer och bedömning</strong> för att välja.</div>}
+
+      {assess && <VendorAssessmentModal onClose={() => setAssess(false)} onOpen={(v) => setShow(v)} />}
       {show && <VendorOnePager vendor={show} onClose={() => setShow(null)} onEdit={() => { setEdit(show); setShow(null); }} />}
       {edit && <VendorEditor vendor={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => p.reload()} />}
     </>
+  );
+}
+
+/** Interaktiv översikt: alla leverantörer, Cavendis bedömning per dimension (redigerbar) och status i projektet. */
+function VendorAssessmentModal({ onClose, onOpen }: { onClose: () => void; onOpen: (v: Vendor) => void }) {
+  const p = useProject();
+  const toast = useToast();
+  const { pvBy } = useVendorStatus();
+  const [q, setQ] = useState("");
+  const [only, setOnly] = useState<"alla" | "valda">("alla");
+  const dims = povDims(p.dimensions);
+  const list = [...p.vendors]
+    .filter((v) => (only === "alla" || pvBy.has(v.id)) && (!q || `${v.name} ${v.country} ${v.type}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => povTotal(b, p.dimensions) - povTotal(a, p.dimensions));
+
+  async function setScore(v: Vendor, key: string, value: number | null) {
+    try {
+      await api.put(`/api/vendors/${v.id}`, { scores: { [key]: value } });
+      await p.reload();
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  }
+
+  return (
+    <Modal title="Leverantörer och bedömning" onClose={onClose} xl>
+      <p className="small muted" style={{ marginTop: -12 }}>
+        Cavendis point of view, 1-5 per dimension. Klicka på en prick för att ändra. Ändringen sparas direkt i leverantörsbiblioteket och gäller alla projekt.
+      </p>
+      <div className="row" style={{ margin: "12px 0 16px", flexWrap: "wrap" }}>
+        <input className="search" placeholder="Sök leverantör" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <div className="seg">
+          <button className={only === "alla" ? "on" : ""} onClick={() => setOnly("alla")}>Alla</button>
+          <button className={only === "valda" ? "on" : ""} onClick={() => setOnly("valda")}>I projektet</button>
+        </div>
+      </div>
+      <div style={{ maxHeight: "62vh", overflow: "auto" }}>
+        <table className="list matrix small">
+          <thead>
+            <tr>
+              <th>Leverantör</th>
+              {dims.map((d) => <th key={d.id} className="dim">{d.name}</th>)}
+              <th style={{ textAlign: "right" }}>Summa</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((v) => (
+              <tr key={v.id} style={{ opacity: pvBy.get(v.id)?.status === "out" ? 0.55 : 1 }}>
+                <td>
+                  <button className="btn ghost small" style={{ fontFamily: "var(--body)", textTransform: "none", fontSize: 14, padding: 0, color: "var(--ink)", fontWeight: 600 }} onClick={() => onOpen(v)}>{v.name}</button>
+                  <div className="faint">{v.origin} · {v.costLevel}</div>
+                </td>
+                {dims.map((d) => <td key={d.id}><Dots value={v.scores[d.key] ?? null} onSet={(x) => setScore(v, d.key, x)} /></td>)}
+                <td className="total-cell" style={{ fontSize: 20 }}>{povTotal(v, p.dimensions)}</td>
+                <td><StatusSelect v={v} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="actions"><button className="btn primary" onClick={onClose}>Klar</button></div>
+    </Modal>
   );
 }
 
@@ -419,10 +510,6 @@ function Assessment({ mode }: { mode: Mode }) {
   const missing = mode === "final" ? results.filter((r) => !r.response) : [];
   const weightSum = p.dimensions.reduce((a, d) => a + d.weight, 0) || 1;
 
-  async function setOverride(r: VendorResult, d: Dimension, v: number | null) {
-    await api.put(`/api/projects/${p.project.id}/vendors/${r.vendor.id}`, { overrides: { [d.id]: v } });
-    p.reload();
-  }
 
   if (!p.projectVendors.length)
     return <div className="empty card tint"><h3>Inga leverantörer valda</h3><p>Välj leverantörer under fliken Leverantörer.</p></div>;
@@ -437,7 +524,7 @@ function Assessment({ mode }: { mode: Mode }) {
         </div>
         <p className="muted">
           {mode === "indicative"
-            ? "Preliminär passform baserad på Cavendis POV och tidigare prisbilder. Klicka på en prick för att justera poängen för just detta projekt; justerade värden markeras med en ring."
+            ? "Preliminär passform enligt Cavendis point of view per dimension, och kostnad från tidigare prisbilder. Bedömningen ändras under Leverantörer, via Alla leverantörer och bedömning."
             : "Poäng per dimension räknas från leverantörens svar på kopplade krav, viktat med kravens prioritet. Kostnad räknas från offererad prisbild. Dimensioner utan kopplade krav behåller indikativ poäng."}
         </p>
       </div>
@@ -461,12 +548,9 @@ function Assessment({ mode }: { mode: Mode }) {
                 </td>
                 {p.dimensions.map((d) => {
                   const ds = r.dims[d.id];
-                  const editable = mode === "indicative" && d.kind !== "cost";
                   return (
                     <td key={d.id} title={ds?.detail ?? ds?.source}>
-                      <span style={ds?.source === "justerad" ? { outline: "1px solid var(--coral)", outlineOffset: 3, borderRadius: 8 } : undefined}>
-                        <Dots value={ds?.score ?? null} onSet={editable ? (v) => setOverride(r, d, v) : undefined} showNumber={mode === "final" || d.kind === "cost"} />
-                      </span>
+                      <Dots value={ds?.score ?? null} showNumber={mode === "final" || d.kind === "cost"} />
                     </td>
                   );
                 })}

@@ -1,5 +1,5 @@
 // Bedömningsmodell: poäng per leverantör och dimension, totalpoäng och kostnad.
-// Indikativ bedömning: Cavendis POV (+ projektjusteringar) och indikativ prisbild.
+// Indikativ bedömning: Cavendis POV och indikativ prisbild.
 // Slutgiltig bedömning: RFI/RFP-svar per krav (viktat med prioritet) och offererad prisbild.
 import { computeCost, type CostResult, type Scenario, type Volumes, scenarioVolumes } from "./costModel.ts";
 import { COST_LEVELS } from "./vendors-seed.ts";
@@ -19,7 +19,7 @@ export type Mode = "indicative" | "final";
 
 export interface DimScore {
   score: number | null;
-  source: "pov" | "justerad" | "rfp" | "pris" | "kostnadsnivå" | "saknas";
+  source: "pov" | "rfp" | "pris" | "kostnadsnivå" | "saknas";
   detail?: string;
 }
 
@@ -115,8 +115,9 @@ export function scoreVendors(inp: ScoringInput): VendorResult[] {
         } else dims[d.id] = { score: null, source: "saknas" };
         continue;
       }
-      const pov = pv.overrides[d.id] ?? (d.key ? vendor.scores[d.key] : undefined);
-      const povScore: DimScore = pov != null ? { score: pov, source: pv.overrides[d.id] != null ? "justerad" : "pov" } : { score: null, source: "saknas" };
+      // Indikativt gäller alltid Cavendis POV (leverantörsbiblioteket), inga projektjusteringar.
+      const pov = d.key ? vendor.scores[d.key] : undefined;
+      const povScore: DimScore = pov != null ? { score: pov, source: "pov" } : { score: null, source: "saknas", detail: "Egen dimension utan POV-poäng. Bedöms via kopplade krav i slutlig bedömning." };
       if (inp.mode === "final" && response) {
         const linked = inp.requirements.filter((r) => (r.dimension_ids ?? []).includes(d.id));
         if (linked.length) {

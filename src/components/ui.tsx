@@ -23,7 +23,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // ------------------------------------------------------------ Modal
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide, xl }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; xl?: boolean }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
@@ -31,7 +31,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   }, [onClose]);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-label={title}>
+      <div className={`modal ${wide ? "wide" : ""} ${xl ? "xl" : ""}`} role="dialog" aria-label={title}>
         <h2>{title}</h2>
         {children}
       </div>

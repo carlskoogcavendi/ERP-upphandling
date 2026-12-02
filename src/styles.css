@@ -491,3 +491,4 @@ table.list tr.clickable:hover td { background: #f7fafa; }
 .login { min-height: 100vh; background: var(--petrol-dark); display: grid; place-items: center; padding: 24px; }
 .login-box { width: min(420px, 100%); }
 .login input { font-size: 16px; padding: 12px 14px; }
+.modal.xl { width: min(1280px, 100%); }
