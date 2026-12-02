@@ -45,7 +45,7 @@ export default function Step3() {
         <NavLink to={`${base}/prisbild`}>Prisbild</NavLink>
         <NavLink to={`${base}/svar`}>Svar RFI/RFP</NavLink>
         <NavLink to={`${base}/slutlig`}>Slutlig</NavLink>
-        <NavLink to={`${base}/spec`}>Spec</NavLink>
+        <NavLink to={`${base}/checklista`}>Checklista</NavLink>
         <span className="spacer" />
         <div className="tab-actions">
           <Link className="btn small" to={`/projekt/${p.project.id}/presentation/indikativ`}>Presentera indikativ</Link>
@@ -59,7 +59,7 @@ export default function Step3() {
       {tab === "prisbild" && <Prices />}
       {tab === "svar" && <Responses />}
       {tab === "slutlig" && <Assessment mode="final" />}
-      {tab === "spec" && <Step3Spec />}
+      {tab === "checklista" && <Step3Spec />}
     </>
   );
 }

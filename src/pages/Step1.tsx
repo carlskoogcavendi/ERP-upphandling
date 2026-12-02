@@ -17,7 +17,7 @@ export default function Step1() {
         <NavLink to={base} end className={tab === "oversikt" ? "active" : ""}>Översikt</NavLink>
         <NavLink to={`${base}/behov`}>Behov</NavLink>
         <NavLink to={`${base}/nulage`}>Nuläge</NavLink>
-        <NavLink to={`${base}/spec`}>Spec</NavLink>
+        <NavLink to={`${base}/checklista`}>Checklista</NavLink>
         <span className="spacer" />
         <div className="tab-actions">
           <Link className="btn small primary" to={`/projekt/${p.project.id}/presentation`}>Generera presentation</Link>
@@ -26,7 +26,7 @@ export default function Step1() {
       {tab === "oversikt" && <Overview />}
       {tab === "behov" && <Needs />}
       {tab === "nulage" && <Current />}
-      {tab === "spec" && <Step1Spec />}
+      {tab === "checklista" && <Step1Spec />}
     </>
   );
 }

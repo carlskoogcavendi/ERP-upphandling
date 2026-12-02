@@ -51,7 +51,7 @@ export default function Step4() {
     <>
       <div className="tabs">
         <NavLink to={base} end className={tab === "analys" ? "active" : ""}>Analys</NavLink>
-        <NavLink to={`${base}/spec`}>Spec</NavLink>
+        <NavLink to={`${base}/checklista`}>Checklista</NavLink>
         <span className="spacer" />
         <div className="tab-actions">
           <Link className="btn small primary" to={`/projekt/${p.project.id}/presentation/rapport`}>Generera slutrapport</Link>

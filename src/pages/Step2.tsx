@@ -20,14 +20,14 @@ export default function Step2() {
         <NavLink to={`${base}/mappning`}>Behov ↔ krav</NavLink>
         <NavLink to={`${base}/ai`}>AI-förslag</NavLink>
         <NavLink to={`${base}/rfx`}>RFI / RFP</NavLink>
-        <NavLink to={`${base}/spec`}>Spec</NavLink>
+        <NavLink to={`${base}/checklista`}>Checklista</NavLink>
       </div>
       {tab === "oversikt" && <Overview />}
       {tab === "krav" && <RequirementList />}
       {tab === "mappning" && <Mapping />}
       {tab === "ai" && <AiTab />}
       {tab === "rfx" && <Rfx />}
-      {tab === "spec" && <Step2Spec />}
+      {tab === "checklista" && <Step2Spec />}
     </>
   );
 }
